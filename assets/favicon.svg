@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="clayGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#c96b4d"/>
+      <stop offset="100%" stop-color="#9e4d36"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#clayGrad)"/>
+  <rect x="14" y="16" width="36" height="32" rx="7" fill="#fdf8f4"/>
+  <rect x="20" y="23" width="10" height="7" rx="2.5" fill="#c06244"/>
+  <rect x="34" y="23" width="10" height="7" rx="2.5" fill="#4f7f8c"/>
+  <rect x="20" y="34" width="16" height="7" rx="2.5" fill="#d4a24c"/>
+  <rect x="39" y="34" width="5" height="7" rx="2" fill="#4e8a6b"/>
+</svg>

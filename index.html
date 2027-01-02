@@ -2,73 +2,338 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Smart Study Planner</title>
-  <link rel="stylesheet" href="style.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#fbf7f2" />
+  <meta name="description" content="RecallGrid — An adaptive exam timetable and spaced-repetition study planner featuring interleaved auto-scheduling, SM-2 forgetting-curve review queue, exam readiness scoring, and .ics calendar export." />
+  <title>RecallGrid — Smart Study Planner</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <div class="app">
-    <header>
-      <h1>Smart Study Planner</h1>
-      <p>Plan subjects, track tasks, and stay consistent.</p>
+  <div class="rg-shell">
+    <header class="rg-header">
+      <div class="rg-header-inner">
+        <a href="#week" class="rg-brand" id="brand-link">
+          <span class="rg-brand-badge" id="brand-badge"></span>
+          <div>
+            <strong>RecallGrid</strong>
+            <span>Adaptive Study Planner</span>
+          </div>
+        </a>
+
+        <nav class="rg-nav" aria-label="Planner views">
+          <button type="button" class="rg-tab is-active" data-view="week">
+            <span data-icon="calendar"></span><span>Week Grid</span>
+          </button>
+          <button type="button" class="rg-tab" data-view="recall">
+            <span data-icon="repeat"></span><span>Spaced Recall</span>
+            <span class="tab-pill" id="due-recall-pill">0</span>
+          </button>
+          <button type="button" class="rg-tab" data-view="exams">
+            <span data-icon="target"></span><span>Subjects & Exams</span>
+          </button>
+          <button type="button" class="rg-tab" data-view="insights">
+            <span data-icon="chart"></span><span>Insights</span>
+          </button>
+        </nav>
+
+        <div class="rg-header-actions">
+          <button type="button" class="btn btn-clay btn-sm" id="btn-auto-plan">
+            <span data-icon="sparkles"></span><span>Auto-Plan Week</span>
+          </button>
+          <button type="button" class="btn btn-soft btn-sm" id="btn-export-ics" title="Export study schedule as .ics">
+            <span data-icon="download"></span><span class="hide-sm">.ics</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="rg-mobile-nav">
+        <button type="button" class="rg-tab is-active" data-view="week">Week</button>
+        <button type="button" class="rg-tab" data-view="recall">Recall</button>
+        <button type="button" class="rg-tab" data-view="exams">Exams</button>
+        <button type="button" class="rg-tab" data-view="insights">Insights</button>
+      </div>
     </header>
 
-    <section class="stats">
-      <div class="card">
-        <span>Total Tasks</span>
-        <strong id="total-tasks">0</strong>
+    <main class="rg-main">
+      <!-- Legacy migration notice -->
+      <div id="legacy-banner" class="legacy-banner is-hidden" role="status">
+        <span>We found <strong id="legacy-count">0</strong> study task(s) from the previous version. Import them into your RecallGrid topics?</span>
+        <div class="btn-row">
+          <button type="button" class="btn btn-clay btn-sm" id="btn-import-legacy">Import Topics</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-dismiss-legacy">Dismiss</button>
+        </div>
       </div>
-      <div class="card">
-        <span>Completed</span>
-        <strong id="completed-tasks">0</strong>
-      </div>
-      <div class="card">
-        <span>Completion</span>
-        <strong id="completion-rate">0%</strong>
-      </div>
-      <div class="card">
-        <span>Today Focus</span>
-        <strong id="today-subject">—</strong>
-      </div>
-    </section>
 
-    <section class="planner">
-      <form id="task-form">
-        <div class="field">
-          <label for="subject">Subject</label>
-          <input type="text" id="subject" placeholder="e.g. DBMS" required />
+      <!-- Compact Semester Ribbon -->
+      <section class="ribbon" aria-label="Study readiness summary">
+        <div class="ribbon-stat">
+          <span class="ribbon-label">Overall Readiness</span>
+          <strong class="ribbon-value" id="stat-readiness">0%</strong>
+          <span class="ribbon-sub" id="stat-readiness-sub">Across 0 subjects</span>
         </div>
-        <div class="field">
-          <label for="topic">Topic / Task</label>
-          <input type="text" id="topic" placeholder="e.g. Solve 10 numericals" required />
+        <div class="ribbon-stat">
+          <span class="ribbon-label">Next Exam</span>
+          <strong class="ribbon-value" id="stat-next-exam">—</strong>
+          <span class="ribbon-sub" id="stat-next-exam-sub">Add exam dates</span>
         </div>
-        <div class="field inline">
-          <div>
-            <label for="date">Planned Date</label>
-            <input type="date" id="date" required />
+        <div class="ribbon-stat">
+          <span class="ribbon-label">Due for Recall</span>
+          <strong class="ribbon-value" id="stat-recall-due">0</strong>
+          <span class="ribbon-sub">Spaced-repetition queue</span>
+        </div>
+        <div class="ribbon-stat">
+          <span class="ribbon-label">Week Study Load</span>
+          <strong class="ribbon-value" id="stat-week-hours">0h</strong>
+          <span class="ribbon-sub" id="stat-week-done">0 blocks completed</span>
+        </div>
+      </section>
+
+      <!-- VIEW 1: Weekly Time-Block Grid -->
+      <section id="view-week" class="rg-view"></section>
+
+      <!-- VIEW 2: Spaced Repetition Queue -->
+      <section id="view-recall" class="rg-view is-hidden"></section>
+
+      <!-- VIEW 3: Subjects & Exams -->
+      <section id="view-exams" class="rg-view is-hidden"></section>
+
+      <!-- VIEW 4: Insights & Portability -->
+      <section id="view-insights" class="rg-view is-hidden"></section>
+    </main>
+
+    <footer class="rg-footer">
+      <div class="rg-footer-inner">
+        <span><strong>RecallGrid</strong> · Exam-aware interleaved study scheduler by Asmita Ipper</span>
+        <span class="mono">Shortcuts: <kbd>1</kbd>–<kbd>4</kbd> views · <kbd>A</kbd> auto-plan · <kbd>Esc</kbd> close</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Add / Edit Study Block Modal -->
+  <div id="block-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="block-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="modal-kicker">Time Block</span>
+          <h2 id="block-modal-title">Schedule Study Session</h2>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-block" aria-label="Close modal"></button>
+      </div>
+      <form id="block-form" class="modal-body" novalidate>
+        <input type="hidden" id="block-id" />
+        <div class="field">
+          <label for="block-title">Focus Topic *</label>
+          <input id="block-title" type="text" placeholder="e.g. Solve 4 Dijkstra shortest-path problems" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="block-subject">Subject</label>
+            <select id="block-subject"></select>
           </div>
-          <div>
-            <label for="priority">Priority</label>
-            <select id="priority">
-              <option value="low">Low</option>
-              <option value="medium" selected>Medium</option>
-              <option value="high">High</option>
+          <div class="field">
+            <label for="block-slot">Time Slot</label>
+            <select id="block-slot">
+              <option value="morning">Morning (08:30)</option>
+              <option value="afternoon">Afternoon (14:00)</option>
+              <option value="evening">Evening (19:00)</option>
             </select>
           </div>
         </div>
-        <button type="submit" class="primary-btn">Add Task</button>
+        <div class="field-row">
+          <div class="field">
+            <label for="block-date">Date *</label>
+            <input id="block-date" type="date" required />
+          </div>
+          <div class="field">
+            <label for="block-duration">Duration (mins)</label>
+            <select id="block-duration">
+              <option value="30">30 min</option>
+              <option value="45">45 min</option>
+              <option value="60" selected>60 min</option>
+              <option value="90">90 min</option>
+              <option value="120">120 min</option>
+            </select>
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="block-completed" />
+          <span>Mark session as completed</span>
+        </label>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-danger-ghost btn-sm is-hidden" id="btn-delete-block">Delete</button>
+          <div class="btn-row">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-block">Cancel</button>
+            <button type="submit" class="btn btn-clay btn-sm">Save Block</button>
+          </div>
+        </div>
       </form>
-
-      <div class="filters">
-        <button data-filter="all" class="active">All</button>
-        <button data-filter="today">Today</button>
-        <button data-filter="pending">Pending</button>
-        <button data-filter="completed">Completed</button>
-      </div>
-
-      <ul id="task-list"></ul>
-    </section>
+    </div>
   </div>
 
-  <script src="script.js"></script>
+  <!-- Add / Edit Subject Modal -->
+  <div id="subject-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="subject-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="modal-kicker">Exam Target</span>
+          <h2 id="subject-modal-title">Add Subject</h2>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-subject" aria-label="Close modal"></button>
+      </div>
+      <form id="subject-form" class="modal-body" novalidate>
+        <input type="hidden" id="subject-id" />
+        <div class="field-row">
+          <div class="field">
+            <label for="subject-name">Subject Name *</label>
+            <input id="subject-name" type="text" placeholder="e.g. Algorithms" required />
+          </div>
+          <div class="field">
+            <label for="subject-exam-date">Exam Date *</label>
+            <input id="subject-exam-date" type="date" required />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="subject-topics-done">Chapters Done</label>
+            <input id="subject-topics-done" type="number" min="0" max="50" value="2" />
+          </div>
+          <div class="field">
+            <label for="subject-topics-total">Total Chapters</label>
+            <input id="subject-topics-total" type="number" min="1" max="50" value="6" />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="subject-confidence">Confidence (1–5)</label>
+            <select id="subject-confidence">
+              <option value="1">1 — Needs deep focus</option>
+              <option value="2">2 — Shaky basics</option>
+              <option value="3" selected>3 — Moderate</option>
+              <option value="4">4 — Solid</option>
+              <option value="5">5 — Exam ready</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="subject-credits">Credits / Weight</label>
+            <input id="subject-credits" type="number" min="1" max="8" value="4" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Color Tag</label>
+          <div class="swatch-row" id="subject-swatches"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-danger-ghost btn-sm is-hidden" id="btn-delete-subject">Delete</button>
+          <div class="btn-row">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-subject">Cancel</button>
+            <button type="submit" class="btn btn-clay btn-sm">Save Subject</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Recall Topic Modal -->
+  <div id="topic-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="topic-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="modal-kicker">Spaced Repetition</span>
+          <h2 id="topic-modal-title">Add Recall Topic</h2>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-topic" aria-label="Close modal"></button>
+      </div>
+      <form id="topic-form" class="modal-body" novalidate>
+        <div class="field">
+          <label for="topic-title">Topic / Concept *</label>
+          <input id="topic-title" type="text" placeholder="e.g. Master Theorem & Recurrence Trees" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="topic-subject">Subject</label>
+            <select id="topic-subject"></select>
+          </div>
+          <div class="field">
+            <label for="topic-interval">First Review</label>
+            <select id="topic-interval">
+              <option value="0" selected>Due Today</option>
+              <option value="1">Tomorrow</option>
+              <option value="3">In 3 days</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="topic-cue">Active-Recall Prompt / Cue</label>
+          <textarea id="topic-cue" rows="2" placeholder="Write a quick self-test question to ask yourself before flipping…"></textarea>
+        </div>
+        <div class="modal-foot">
+          <span></span>
+          <div class="btn-row">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-topic">Cancel</button>
+            <button type="submit" class="btn btn-clay btn-sm">Add Topic</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Auto-Plan Configuration Modal -->
+  <div id="autoplan-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="autoplan-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="modal-kicker">Interleaved Scheduler</span>
+          <h2 id="autoplan-title">Auto-Plan Next 7 Days</h2>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-autoplan" aria-label="Close modal"></button>
+      </div>
+      <form id="autoplan-form" class="modal-body">
+        <p style="margin:0;font-size:13.5px;color:var(--ink-soft)">
+          Distributes focused study blocks across your upcoming week weighted by <strong>exam proximity</strong>, <strong>syllabus gaps</strong>, and <strong>low confidence</strong> — automatically interleaving subjects to prevent burnout.
+        </p>
+        <div class="field-row">
+          <div class="field">
+            <label for="ap-blocks-day">Blocks per Day</label>
+            <select id="ap-blocks-day">
+              <option value="1">1 block / day (gentle)</option>
+              <option value="2" selected>2 blocks / day (balanced)</option>
+              <option value="3">3 blocks / day (exam sprint)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ap-duration">Block Length</label>
+            <select id="ap-duration">
+              <option value="45">45 min</option>
+              <option value="60" selected>60 min</option>
+              <option value="90">90 min</option>
+            </select>
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="ap-replace-open" checked />
+          <span>Replace uncompleted future blocks (keep completed history)</span>
+        </label>
+        <div class="modal-foot">
+          <span></span>
+          <div class="btn-row">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-autoplan">Cancel</button>
+            <button type="submit" class="btn btn-clay btn-sm">Generate Study Grid</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <input type="file" id="import-json-input" accept="application/json,.json" class="is-hidden" />
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <script src="js/icons.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
