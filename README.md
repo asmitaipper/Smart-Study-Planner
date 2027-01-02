@@ -2,9 +2,23 @@
 
 **RecallGrid** is an adaptive exam timetable and spaced-repetition study planner built around practical learning science — interleaved scheduling, active-recall intervals, and transparent exam readiness scoring.
 
-## Live Demo
+## Live Multi-Page Portal
 
 **[https://asmitaipper.github.io/Smart-Study-Planner/](https://asmitaipper.github.io/Smart-Study-Planner/)**
+
+### Demo Login Credentials
+| Field | Value |
+| --- | --- |
+| **Email** | `asmita@recallgrid.edu` |
+| **Password** | `Study2027!` |
+
+### Multi-Page Architecture
+- **`login.html`** — Split-screen Student Sign In / Register portal (salted SHA-256 local demo auth + 1-click fill).
+- **`index.html`** — Student Dashboard (overall readiness, next exam countdown, due recall preview, today's sessions).
+- **`schedule.html`** — Full **7-Day Interleaved Study Grid**, Auto-Plan Week wizard & `.ics` calendar export.
+- **`recall.html`** — **Spaced-Repetition Recall Studio** (active-recall flashcards, forgetting-curve retention %, SM-2 ratings).
+- **`exams.html`** — Subjects, syllabus chapter steppers, confidence sliders & transparent readiness gauges.
+- **`insights.html`** — 7-day Planned vs Completed SVG chart, rule-based Study Advisor & JSON/`.ics` backups.
 
 ---
 

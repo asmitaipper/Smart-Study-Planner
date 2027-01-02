@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Subjects &amp; Exams — RecallGrid</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/portal.css" />
+</head>
+<body>
+  <div class="rg-shell">
+    <aside class="rg-sidebar" id="shell-sidebar"></aside>
+    <div class="rg-main-wrap">
+      <header class="rg-topbar" id="shell-topbar"></header>
+      <main class="rg-content">
+        <section class="panel">
+          <div class="panel-head"><h2>Subjects &amp; Exam Readiness</h2><span>50% syllabus + 30% confidence + 20% recall</span></div>
+          <div id="sub-grid" class="grid-2"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="js/data.js"></script><script src="js/store.js"></script><script src="js/auth.js"></script><script src="js/shell.js"></script>
+  <script>
+    (async () => {
+      const ctx = await RGRID.shell.mount({ pageId: "exams", title: "Subjects & Exams", subtitle: "Track syllabus chapters, confidence & exam countdowns" });
+      if (!ctx) return;
+      const { doc } = ctx;
+      const D = RGRID.data;
+
+      function render() {
+        document.getElementById("sub-grid").innerHTML = doc.subjects.map((s) => {
+          const r = D.computeReadiness(s, doc.recallTopics);
+          const d = D.dayDiff(s.examDate);
+          return `<div class="panel" style="padding:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span class="badge" style="background:${s.bg};color:${s.color};">${s.credits || 3} cr · ${d !== null && d >= 0 ? `${d}d left` : s.examDate}</span>
+              <strong class="mono" style="font-size:18px;color:${s.color};">${r}%</strong>
+            </div>
+            <h3 style="font-family:var(--font-display);font-size:19px;margin:0 0 10px;">${s.name}</h3>
+            <div class="readiness-bar" style="margin-bottom:12px;"><div class="readiness-fill" style="width:${r}%;background:${s.color};"></div></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:8px;">
+              <span>Chapters: <strong class="mono">${s.topicsDone}/${s.topicsTotal}</strong></span>
+              <div style="display:flex;gap:5px;">
+                <button class="btn btn-ghost btn-sm" data-ch="${s.id}|-1">−</button>
+                <button class="btn btn-soft btn-sm" data-ch="${s.id}|1">+</button>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;font-size:13px;">
+              <span>Conf: <strong class="mono">${s.confidence}/5</strong></span>
+              <input type="range" min="1" max="5" value="${s.confidence}" style="flex:1;accent-color:${s.color};" data-conf="${s.id}" />
+            </div>
+          </div>`;
+        }).join("");
+        document.querySelectorAll("[data-ch]").forEach((b) => {
+          b.onclick = () => {
+            const [id, del] = b.dataset.ch.split("|");
+            const s = doc.subjects.find((x) => x.id === id);
+            if (s) { s.topicsDone = Math.max(0, Math.min(s.topicsTotal, s.topicsDone + Number(del))); RGRID.store.save(doc); render(); }
+          };
+        });
+        document.querySelectorAll("[data-conf]").forEach((r) => {
+          r.onchange = () => {
+            const s = doc.subjects.find((x) => x.id === r.dataset.conf);
+            if (s) { s.confidence = Number(r.value); RGRID.store.save(doc); render(); }
+          };
+        });
+      }
+      render();
+    })();
+  </script>
+</body>
+</html>

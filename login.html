@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — RecallGrid</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/portal.css" />
+</head>
+<body>
+  <div class="auth-shell">
+    <section class="auth-left">
+      <div class="rg-brand" style="padding:0;">
+        <img src="assets/favicon.svg" alt="" width="40" height="40" />
+        <div><strong>RecallGrid</strong><span>Adaptive Exam &amp; Study Planner</span></div>
+      </div>
+      <h1>Study smarter with interleaved schedules &amp; recall science.</h1>
+      <p>Automatically balance your week by exam proximity and weak topics, review SM-2 flashcards before you forget them, and export your full timetable to Google or Apple Calendar.</p>
+      <div class="panel" style="max-width:440px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+          <span class="badge" style="background:var(--clay-soft);color:var(--clay);">SM-2 Spaced Recall</span>
+          <span class="mono" style="font-size:12px;color:var(--fjord);font-weight:600;">6-Page Portal</span>
+        </div>
+        <div style="font-size:13px;color:var(--ink-soft);">Dashboard · 7-Day Auto-Grid · Flip-Card Recall Studio · Exam Readiness · Study Advisor · <code>.ics</code> Export</div>
+      </div>
+    </section>
+
+    <section class="auth-right">
+      <div class="auth-card">
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab is-active" id="tab-in">Sign In</button>
+          <button type="button" class="auth-tab" id="tab-reg">Create Account</button>
+        </div>
+
+        <div class="demo-box">
+          <strong>Demo Student Account</strong>
+          <div style="font-size:12px;color:var(--ink-soft);margin:3px 0 9px;">
+            Email: <code>asmita@recallgrid.edu</code><br />
+            Password: <code>Study2027!</code>
+          </div>
+          <button type="button" class="btn btn-clay btn-sm btn-block" id="btn-demo">Fill Demo &amp; Enter</button>
+        </div>
+
+        <div id="err" class="alert-err is-hidden"></div>
+
+        <form id="login-form">
+          <div class="field"><label>Student Email</label><input id="in-email" type="email" required placeholder="you@recallgrid.edu" /></div>
+          <div class="field"><label>Password</label><input id="in-pw" type="password" required placeholder="Enter password" /></div>
+          <button type="submit" class="btn btn-clay btn-block">Sign In to RecallGrid</button>
+        </form>
+
+        <form id="reg-form" class="is-hidden">
+          <div class="field"><label>Full Name</label><input id="reg-name" type="text" required placeholder="Your name" /></div>
+          <div class="field-row">
+            <div class="field"><label>Email</label><input id="reg-email" type="email" required placeholder="student@campus.edu" /></div>
+            <div class="field"><label>Semester</label><input id="reg-sem" type="text" value="Spring 2027" /></div>
+          </div>
+          <div class="field"><label>Password (6+ chars)</label><input id="reg-pw" type="password" required placeholder="Create password" /></div>
+          <button type="submit" class="btn btn-clay btn-block">Create Account</button>
+        </form>
+
+        <p style="font-size:11.5px;color:var(--ink-muted);text-align:center;margin-top:14px;">Salted SHA-256 local demo auth (stored in browser <code>localStorage</code>).</p>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script>
+    (async () => {
+      await RGRID.auth.ensureSeed();
+      if (RGRID.auth.getSession()) { window.location.href = "index.html"; return; }
+      const err = document.getElementById("err");
+      const showErr = (m) => { err.textContent = m; err.classList.remove("is-hidden"); };
+      const sw = (isIn) => {
+        err.classList.add("is-hidden");
+        document.getElementById("tab-in").classList.toggle("is-active", isIn);
+        document.getElementById("tab-reg").classList.toggle("is-active", !isIn);
+        document.getElementById("login-form").classList.toggle("is-hidden", !isIn);
+        document.getElementById("reg-form").classList.toggle("is-hidden", isIn);
+      };
+      document.getElementById("tab-in").onclick = () => sw(true);
+      document.getElementById("tab-reg").onclick = () => sw(false);
+      document.getElementById("btn-demo").onclick = async () => {
+        const res = await RGRID.auth.signIn(RGRID.auth.DEMO.email, RGRID.auth.DEMO.password);
+        if (res.ok) window.location.href = "index.html";
+      };
+      document.getElementById("login-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const res = await RGRID.auth.signIn(document.getElementById("in-email").value, document.getElementById("in-pw").value);
+        if (!res.ok) return showErr(res.error);
+        window.location.href = "index.html";
+      };
+      document.getElementById("reg-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const res = await RGRID.auth.register({
+          name: document.getElementById("reg-name").value,
+          email: document.getElementById("reg-email").value,
+          semester: document.getElementById("reg-sem").value,
+          password: document.getElementById("reg-pw").value
+        });
+        if (!res.ok) return showErr(res.error);
+        window.location.href = "index.html";
+      };
+    })();
+  </script>
+</body>
+</html>

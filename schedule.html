@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Grid — RecallGrid</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/portal.css" />
+</head>
+<body>
+  <div class="rg-shell">
+    <aside class="rg-sidebar" id="shell-sidebar"></aside>
+    <div class="rg-main-wrap">
+      <header class="rg-topbar" id="shell-topbar"></header>
+      <main class="rg-content">
+        <section class="panel">
+          <div class="panel-head">
+            <div><h2>7-Day Interleaved Study Grid</h2><span>Click any block to toggle complete or delete</span></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-soft btn-sm" id="btn-ics">Export .ics</button>
+              <button class="btn btn-clay btn-sm" id="btn-auto">Auto-Plan Week</button>
+              <button class="btn btn-ghost btn-sm" id="btn-add">+ Session</button>
+            </div>
+          </div>
+          <div class="week-scroll"><div id="grid-wrap" class="week-grid"></div></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="add-modal" class="modal-bg is-hidden">
+    <div class="modal-card">
+      <h2>Add Study Block</h2>
+      <form id="add-form">
+        <div class="field"><label>Topic</label><input id="bk-title" required placeholder="e.g. Dijkstra Practice Drill" /></div>
+        <div class="field-row">
+          <div class="field"><label>Subject</label><select id="bk-sub"></select></div>
+          <div class="field"><label>Slot</label><select id="bk-slot"><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Date</label><input id="bk-date" type="date" required /></div>
+          <div class="field"><label>Minutes</label><select id="bk-dur"><option value="45">45m</option><option value="60" selected>60m</option><option value="90">90m</option></select></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="bk-cancel">Cancel</button>
+          <button type="submit" class="btn btn-clay btn-sm">Add Block</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script><script src="js/store.js"></script><script src="js/auth.js"></script><script src="js/shell.js"></script>
+  <script>
+    (async () => {
+      const ctx = await RGRID.shell.mount({ pageId: "schedule", title: "7-Day Study Grid", subtitle: "Interleaved timetable weighted by exams & confidence" });
+      if (!ctx) return;
+      const { doc } = ctx;
+      const D = RGRID.data;
+
+      function render() {
+        const days = Array.from({ length: 7 }, (_, i) => {
+          const iso = D.addDays(new Date(), i);
+          const d = D.parseISODate(iso);
+          return { iso, lbl: i === 0 ? "Today" : d.toLocaleDateString(undefined, { weekday: "short" }), num: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }), isToday: i === 0 };
+        });
+        const subMap = new Map(doc.subjects.map((s) => [s.id, s]));
+        let html = `<div class="wg-head">Slot</div>` + days.map((d) => `<div class="wg-head ${d.isToday ? "is-today" : ""}">${d.lbl}<span>${d.num}</span></div>`).join("");
+        D.SLOTS.forEach((slot) => {
+          html += `<div class="wg-slot">${slot.label}<span>${slot.time}</span></div>`;
+          days.forEach((d) => {
+            const blks = doc.blocks.filter((b) => b.date === d.iso && b.slot === slot.id);
+            html += `<div class="wg-cell">${blks.map((b) => {
+              const s = subMap.get(b.subjectId) || { name: "General", color: "#c06244", bg: "#fcede7" };
+              return `<div class="study-block ${b.completed ? "is-done" : ""}" style="background:${s.bg};border-left-color:${s.color};" data-tog="${b.id}">
+                <div style="font-size:10px;font-weight:700;color:${s.color};">${s.name} · ${b.completed ? "✓" : `${b.duration}m`}</div>
+                <div style="font-weight:600;margin-top:2px;">${b.title}</div>
+              </div>`;
+            }).join("")}</div>`;
+          });
+        });
+        document.getElementById("grid-wrap").innerHTML = html;
+        document.querySelectorAll("[data-tog]").forEach((c) => {
+          c.onclick = () => {
+            const b = doc.blocks.find((x) => x.id === c.dataset.tog);
+            if (b) { b.completed = !b.completed; RGRID.store.save(doc); RGRID.shell.toast(b.completed ? "Marked completed!" : "Marked pending."); render(); }
+          };
+        });
+      }
+
+      document.getElementById("btn-auto").onclick = () => {
+        doc.blocks = D.generateWeeklyPlan(doc, { blocksPerDay: 2, duration: 60, replaceOpen: true });
+        RGRID.store.save(doc);
+        RGRID.shell.toast("Re-balanced week around exams & confidence!");
+        render();
+      };
+      document.getElementById("btn-ics").onclick = () => {
+        RGRID.store.download(D.buildICS(doc), `recallgrid-${D.toISODate()}.ics`, "text/calendar;charset=utf-8");
+        RGRID.shell.toast("Exported .ics calendar file.");
+      };
+      document.getElementById("btn-add").onclick = () => {
+        document.getElementById("bk-sub").innerHTML = doc.subjects.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
+        document.getElementById("bk-date").value = D.toISODate();
+        document.getElementById("add-modal").classList.remove("is-hidden");
+      };
+      document.getElementById("bk-cancel").onclick = () => document.getElementById("add-modal").classList.add("is-hidden");
+      document.getElementById("add-form").onsubmit = (e) => {
+        e.preventDefault();
+        doc.blocks.push({
+          id: D.uid("bk"),
+          title: document.getElementById("bk-title").value.trim(),
+          subjectId: document.getElementById("bk-sub").value,
+          slot: document.getElementById("bk-slot").value,
+          date: document.getElementById("bk-date").value,
+          duration: Number(document.getElementById("bk-dur").value) || 60,
+          completed: false
+        });
+        RGRID.store.save(doc);
+        document.getElementById("add-modal").classList.add("is-hidden");
+        RGRID.shell.toast("Added study session.");
+        render();
+      };
+      render();
+    })();
+  </script>
+</body>
+</html>

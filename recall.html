@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recall Studio — RecallGrid</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/portal.css" />
+</head>
+<body>
+  <div class="rg-shell">
+    <aside class="rg-sidebar" id="shell-sidebar"></aside>
+    <div class="rg-main-wrap">
+      <header class="rg-topbar" id="shell-topbar"></header>
+      <main class="rg-content">
+        <section class="panel">
+          <div class="panel-head"><h2>Add Active-Recall Card</h2><span>Create a prompt to review with SM-2 intervals</span></div>
+          <form id="tp-form">
+            <div class="field-row">
+              <div class="field"><label>Concept Title</label><input id="tp-title" required placeholder="e.g. CAP Theorem Tradeoffs" /></div>
+              <div class="field"><label>Subject</label><select id="tp-sub"></select></div>
+            </div>
+            <div class="field"><label>Active-Recall Cue / Self-Test Prompt</label><textarea id="tp-cue" rows="2" placeholder="What question should you answer from memory?"></textarea></div>
+            <button type="submit" class="btn btn-clay btn-sm">+ Add Card</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Spaced-Repetition Deck</h2><span id="deck-count"></span></div>
+          <div id="deck-grid" class="grid-2"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="js/data.js"></script><script src="js/store.js"></script><script src="js/auth.js"></script><script src="js/shell.js"></script>
+  <script>
+    (async () => {
+      const ctx = await RGRID.shell.mount({ pageId: "recall", title: "Recall Studio", subtitle: "SM-2 spaced-repetition flashcards & forgetting curve" });
+      if (!ctx) return;
+      const { doc } = ctx;
+      const D = RGRID.data;
+      document.getElementById("tp-sub").innerHTML = doc.subjects.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
+
+      function render() {
+        const subMap = new Map(doc.subjects.map((s) => [s.id, s]));
+        const list = doc.recallTopics.slice().sort((a, b) => (a.nextReview || "").localeCompare(b.nextReview || ""));
+        document.getElementById("deck-count").textContent = `${list.length} cards`;
+        document.getElementById("deck-grid").innerHTML = list.map((t) => {
+          const s = subMap.get(t.subjectId) || { name: "General", color: "#c06244", bg: "#fcede7" };
+          const dueIn = D.dayDiff(t.nextReview) ?? 0;
+          const ret = D.estimateRetention(t);
+          return `<div class="flashcard">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="badge" style="background:${s.bg};color:${s.color};">${s.name}</span>
+              <span class="mono" style="font-size:11px;font-weight:600;color:${dueIn <= 0 ? "var(--clay)" : "var(--ink-muted)"};">${dueIn <= 0 ? "DUE NOW" : `In ${dueIn}d`} · ${ret}% ret.</span>
+            </div>
+            <h3>${t.title}</h3>
+            ${t.cue ? `<div class="cue-box">${t.cue}</div>` : ""}
+            <div class="rate-row">
+              <button class="rate-btn" data-rate="${t.id}|again">Again</button>
+              <button class="rate-btn" data-rate="${t.id}|hard">Hard</button>
+              <button class="rate-btn" data-rate="${t.id}|good">Good</button>
+              <button class="rate-btn" data-rate="${t.id}|easy">Easy</button>
+            </div>
+          </div>`;
+        }).join("");
+        document.querySelectorAll("[data-rate]").forEach((btn) => {
+          btn.onclick = () => {
+            const [id, q] = btn.dataset.rate.split("|");
+            const i = doc.recallTopics.findIndex((x) => x.id === id);
+            if (i === -1) return;
+            doc.recallTopics[i] = D.applyRecallReview(doc.recallTopics[i], q);
+            RGRID.store.save(doc);
+            RGRID.shell.toast(`Next review in ${doc.recallTopics[i].intervalDays} day(s) (${q}).`);
+            render();
+          };
+        });
+      }
+
+      document.getElementById("tp-form").onsubmit = (e) => {
+        e.preventDefault();
+        doc.recallTopics.push({
+          id: D.uid("rt"),
+          subjectId: document.getElementById("tp-sub").value,
+          title: document.getElementById("tp-title").value.trim(),
+          cue: document.getElementById("tp-cue").value.trim(),
+          intervalDays: 1, ease: 2.2, reps: 0, lastReviewed: null, nextReview: D.toISODate()
+        });
+        RGRID.store.save(doc);
+        document.getElementById("tp-form").reset();
+        RGRID.shell.toast("Flashcard added!");
+        render();
+      };
+      render();
+    })();
+  </script>
+</body>
+</html>
